@@ -53,7 +53,7 @@ from setuptools import find_packages, setup
 
 setup(
     name="comoutlook",
-    version="4.564.691",
+    version="4.564.692",
     description="Classic Outlook desktop automation through Windows COM",
     long_description=Path(__file__).with_name("README.md").read_text(encoding="utf-8"),
     long_description_content_type="text/markdown",
