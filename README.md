@@ -34,7 +34,7 @@ calendar folders.
 - [📎 Attachment filters and message size](#attachment-filters-and-message-size)
 - [📬 Client selection and results](#client-selection-and-results)
 - [🛡️ Selection and filtering safeguards](#selection-and-filtering-safeguards)
-- [🔧 Maintenance behavior](#maintenance-behavior)
+- [🔧 API Behavior and Edge Cases](#api-behavior-and-edge-cases)
 - [🧪 Offline tests](#offline-tests)
 - [🔍 Live audit expectations](#live-audit-expectations)
 - [🏗️ Build distributions](#build-distributions)
@@ -266,7 +266,9 @@ scan when other restrictions do not narrow the candidates.
 > [!CAUTION]
 > **Mailbox modifications and exports require care.** Sending, deleting, and exporting items may have effects outside Python. Review the relevant method options, verify account and store selection, and test against an authorized mailbox before using these workflows on important data.
 
-## 🔧 Maintenance behavior
+## 🔧 API Behavior and Edge Cases
+
+### Account selection
 
 - Incomplete account enumeration stops initialization. With a mailbox path,
   a conflicting root folder and account store raise an error. Omit the
@@ -274,6 +276,20 @@ scan when other restrictions do not narrow the candidates.
   that store, pass a unique SMTP address to `ComposeClient`. Implicit selection
   fails before message creation. After release, a ReadClient
   reports `initialized=False`.
+- `ComposeClient` looks for an exact SMTP address first, then a display
+  name. Both checks use the complete selector before trying a path prefix,
+  so an address or label can include a slash. An ambiguous match stops
+  initialization before a message is created.
+- The default Inbox uses Outlook's folder ID, including on localized installs.
+  Calendar selection requires a matching mailbox or folder. Invalid names,
+  ambiguous names, and paths to mail folders raise an exception. Read and
+  calendar paths require text or a text path object. Blank segments, duplicate
+  child labels and an unverifiable matched account store raise an error.
+- If generated pywin32 wrappers are unavailable, initialization can fall back
+  to late-bound COM without deleting or repairing the shared cache.
+
+### Exports
+
 - `saveBody` and `saveAttachment` return lists of absolute paths, even for a
   single result. Body exports preserve URLs and markup, including tracking
   content. When replacing an existing attachment or body file, the library
@@ -295,9 +311,14 @@ scan when other restrictions do not narrow the candidates.
   stems to fit the extension and suffix within classic Windows path limits.
   A shortened name cannot overwrite an existing file. Use a shorter directory
   if the filename cannot fit. Concurrent writers can race.
-- Pass Python booleans for filter switches, `override` and `html`. Strings
-  such as `"false"` raise `ValueError`. Leave `is_read` and `has_attachments`
-  at `None` to omit those restrictions.
+- Pass Python booleans for `override` and `html`. Strings such as `"false"`
+  raise `ValueError`.
+
+### Filters
+
+- Pass Python booleans for filter switches. Strings such as `"false"` raise
+  `ValueError`. Leave `is_read` and `has_attachments` at `None` to omit those
+  restrictions.
 - An attachment filter with no matches returns an empty result. Omit filename,
   extension and MIME criteria or supply nonblank strings. Extensions such as
   `pdf` and `.PDF` both match `report.pdf` and exclude `notapdf`. Only MailItems appear
@@ -309,15 +330,6 @@ scan when other restrictions do not narrow the candidates.
 - Each enabled address or name filter requires at least one criterion.
   Use nonblank strings for names and a nonblank address or a nonempty list
   of addresses for recipients and senders. Invalid criteria raise `ValueError`.
-- `ComposeClient` looks for an exact SMTP address first, then a display
-  name. Both checks use the complete selector before trying a path prefix,
-  so an address or label can include a slash. An ambiguous match stops
-  initialization before a message is created.
-- The default Inbox uses Outlook's folder ID, including on localized installs.
-  Calendar selection requires a matching mailbox or folder. Invalid names,
-  ambiguous names, and paths to mail folders raise an exception. Read and
-  calendar paths require text or a text path object. Blank segments, duplicate
-  child labels and an unverifiable matched account store raise an error.
 - Dates accept datetime/date objects and ordinary date strings through
   python-dateutil (non-fuzzy parsing). Date-only restriction bounds expand to
   the start/end of the day. An explicit time, including midnight, is retained.
@@ -361,8 +373,6 @@ scan when other restrictions do not narrow the candidates.
   Unknown timezone labels raise `ValueError`. If a later move is interrupted,
   already confirmed moves leave the result. Check the interrupted item in
   Outlook before retrying when its move may have completed without a response.
-- If generated pywin32 wrappers are unavailable, initialization can fall back
-  to late-bound COM without deleting or repairing the shared cache.
 
 Legacy examples in `comoutlook/__archive__` are not distributed.
 No company, mailbox, tenant, folder, or scheduled job is selected by the package.
