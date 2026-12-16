@@ -1,0 +1,111 @@
+name: Build and verify distributions
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Verify metadata and record checksums
+        shell: pwsh
+        run: |
+          @"
+          import email, hashlib, os, tarfile, zipfile
+          from pathlib import Path
+
+          dist = Path("dist")
+          wheel, = dist.glob("*.whl")
+          sdist, = dist.glob("*.tar.gz")
+          with zipfile.ZipFile(wheel) as archive:
+              assert archive.testzip() is None
+              metadata, = [n for n in archive.namelist() if n.endswith(".dist-info/METADATA")]
+              message = email.message_from_bytes(archive.read(metadata))
+              assert any(n.endswith("/LICENSE") for n in archive.namelist())
+          with tarfile.open(sdist) as archive:
+              root = sdist.name.removesuffix(".tar.gz")
+              source = email.message_from_bytes(archive.extractfile(root + "/PKG-INFO").read())
+              assert archive.extractfile(root + "/LICENSE").read() == Path("LICENSE").read_bytes()
+          version = message["Version"]
+          assert message["Name"] == source["Name"] == "comoutlook"
+          assert source["Version"] == version
+          assert wheel.name == f"comoutlook-{version}-py3-none-any.whl"
+          assert sdist.name == f"comoutlook-{version}.tar.gz"
+          if os.environ["GITHUB_REF_TYPE"] == "tag":
+              assert os.environ["GITHUB_REF_NAME"] == f"v{version}", "Tag and package version differ"
+          Path("dist/SHA256SUMS.txt").write_text("".join(
+              f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
+              for path in (wheel, sdist)
+          ), encoding="ascii")
+          "@ | python -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-distributions
+          path: dist/*
+          if-no-files-found: error
+
+  test:
+    needs: build
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13']
+        artifact: [wheel, sdist]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-distributions
+          path: candidate
+      - name: Install and test the built distribution
+        shell: pwsh
+        env:
+          DIST_KIND: ${{ matrix.artifact }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pattern = if ($env:DIST_KIND -eq 'wheel') { '*.whl' } else { '*.tar.gz' }
+          $packages = @(Get-ChildItem candidate -Filter $pattern)
+          if ($packages.Count -ne 1) { throw 'Expected exactly one distribution' }
+          python -m pip install setuptools $packages[0].FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -B tools/run_offline_tests.py --installed --distribution-dir candidate --output test-results
+          exit $LASTEXITCODE
+
+  release-build:
+    if: github.ref_type == 'tag'
+    needs: [build, test]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-distributions
+          path: verified
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-distributions
+          path: verified/*
+          if-no-files-found: error

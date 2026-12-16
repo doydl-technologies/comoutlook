@@ -1,0 +1,5 @@
+include README.md
+recursive-include tests *.py
+include tools/run_offline_tests.py
+prune comoutlook/__archive__
+global-exclude *.pyc
