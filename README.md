@@ -9,8 +9,8 @@
 <p align="center">
   <a href="https://pypi.org/project/comoutlook/"><img src="https://img.shields.io/pypi/v/comoutlook" alt="PyPI version"></a>
   <a href="https://pypi.org/project/comoutlook/"><img src="https://img.shields.io/pypi/pyversions/comoutlook" alt="Supported Python versions"></a>
-  <a href="https://pepy.tech/project/comoutlook"><img src="https://static.pepy.tech/badge/comoutlook" alt="Downloads"></a>
-  <a href="https://github.com/doydl-technologies/comoutlook/actions/workflows/ci.yml"><img src="https://github.com/doydl-technologies/comoutlook/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <!-- <a href="https://pepy.tech/project/comoutlook"><img src="https://static.pepy.tech/badge/comoutlook" alt="Downloads"></a> -->
+  <a href="https://github.com/doydl-technologies/comoutlook/actions/workflows/release-build.yml"><img src="https://github.com/doydl-technologies/comoutlook/actions/workflows/release-build.yml/badge.svg" alt="Release build status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/doydl-technologies/comoutlook" alt="License"></a>
   <a href="https://doydl.studio"><img src="https://img.shields.io/badge/Powered%20by-DOYDL%20Technologies-blue" alt="Powered by DOYDL Technologies"></a>
 </p>
