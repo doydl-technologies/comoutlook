@@ -67,6 +67,8 @@ setup(
     classifiers=[
         "Operating System :: Microsoft :: Windows",
         "Programming Language :: Python :: 3",
+        "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
         "Topic :: Communications :: Email",
-    ],
+    ],    
 )
